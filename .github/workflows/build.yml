@@ -1,0 +1,36 @@
+name: Build APK
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      ANDROID_NDK_HOME: /none
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Giải nén
+        run: unzip -q X-0_3_9-muot.zip -d src
+      - name: Khóa ký và số phiên bản
+        env:
+          B64: ${{ secrets.KEYSTORE_B64 }}
+          PASS: ${{ secrets.KEYSTORE_PASS }}
+        run: |
+          cd src/M-0.3.9
+          echo "$B64" | base64 -d > x.p12
+          printf 'storeFile=x.p12\nstorePassword=%s\nkeyAlias=x\nkeyPassword=%s\n' "$PASS" "$PASS" > keystore.properties
+          sed -i "s/versionCode = [0-9]*/versionCode = $((1000 + GITHUB_RUN_NUMBER))/" app/build.gradle.kts
+      - name: Build
+        run: gradle -p src/M-0.3.9 assembleRelease --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: X-apk
+          path: src/M-0.3.9/app/build/outputs/apk/release/*.apk
